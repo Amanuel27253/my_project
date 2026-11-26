@@ -37,8 +37,9 @@ const getDashboardSummary = async (req, res) => {
       totalStockByGoods[key].quantity += b.quantity;
     });
 
-    // Add simplified stock balances from cooperative stores
-    const stores = await CooperativeStore.find();
+    // Add simplified stock balances from cooperative stores (scoped to user's accessible locations)
+    const storeFilter = officeFilter ? { kebeleId: officeFilter } : {};
+    const stores = await CooperativeStore.find(storeFilter);
     stores.forEach(s => {
       s.stocks?.forEach(stk => {
         const key = stk.goodsName;
@@ -59,9 +60,11 @@ const getDashboardSummary = async (req, res) => {
     if (officeFilter) {
       benFilter.$or = [{ kebeleId: officeFilter }, { woredaId: officeFilter }];
     }
-    const [totalBeneficiaries, verifiedBeneficiaries] = await Promise.all([
+    const [totalBeneficiaries, verifiedBeneficiaries, registeredBeneficiaries, suspendedBeneficiaries] = await Promise.all([
       Beneficiary.countDocuments(benFilter),
-      Beneficiary.countDocuments({ ...benFilter, status: 'verified' })
+      Beneficiary.countDocuments({ ...benFilter, status: 'verified' }),
+      Beneficiary.countDocuments({ ...benFilter, status: 'registered' }),
+      Beneficiary.countDocuments({ ...benFilter, status: 'suspended' })
     ]);
 
     // 3. Pending requests
@@ -95,13 +98,20 @@ const getDashboardSummary = async (req, res) => {
     // 6. Recent distributions (this month)
     const d = new Date();
     const periodKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const startOfMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+    const endOfMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
     const distFilter = { periodKey };
+    const posFilter = {
+      status: 'COLLECTED',
+      collectedAt: { $gte: startOfMonth, $lte: endOfMonth }
+    };
     if (officeFilter) {
       distFilter.kebeleId = officeFilter;
+      posFilter.kebeleId = officeFilter;
     }
     const [legacyCount, posCount] = await Promise.all([
       Distribution.countDocuments(distFilter),
-      DistributionTransaction.countDocuments({ status: 'COLLECTED' })
+      DistributionTransaction.countDocuments(posFilter)
     ]);
     const monthlyDistributionsCount = legacyCount + posCount;
 
@@ -113,6 +123,11 @@ const getDashboardSummary = async (req, res) => {
         totalStockByGoods: Object.values(totalStockByGoods),
         totalBeneficiaries,
         verifiedBeneficiaries,
+        beneficiaryStatusBreakdown: {
+          verified: verifiedBeneficiaries,
+          registered: registeredBeneficiaries,
+          suspended: suspendedBeneficiaries
+        },
         pendingRequestsCount,
         inTransitTransfersCount,
         activeAlertsCount,

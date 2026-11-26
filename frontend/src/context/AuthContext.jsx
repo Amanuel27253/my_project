@@ -58,6 +58,10 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    const activeToken = token || localStorage.getItem('token');
+    if (activeToken) {
+      api.post('/auth/logout').catch(() => {});
+    }
     setUser(null);
     setToken(null);
     localStorage.removeItem('token');

@@ -32,7 +32,7 @@ const getInventoryReport = async (req, res) => {
 
 const getDistributionReport = async (req, res) => {
   try {
-    const { kebeleId, periodKey, startDate, endDate } = req.query;
+    const { kebeleId, goodsId, periodKey, startDate, endDate } = req.query;
     const filter = {};
 
     if (kebeleId) {
@@ -43,11 +43,16 @@ const getDistributionReport = async (req, res) => {
     }
 
     if (periodKey) filter.periodKey = periodKey;
+    if (goodsId) filter['items.goodsId'] = goodsId;
 
     if (startDate || endDate) {
       filter.distributedAt = {};
       if (startDate) filter.distributedAt.$gte = new Date(startDate);
-      if (endDate) filter.distributedAt.$lte = new Date(endDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        filter.distributedAt.$lte = end;
+      }
     }
 
     const distributions = await Distribution.find(filter)
@@ -62,6 +67,7 @@ const getDistributionReport = async (req, res) => {
     distributions.forEach(d => {
       d.items.forEach(item => {
         if (!item.goodsId) return;
+        if (goodsId && item.goodsId._id.toString() !== goodsId.toString()) return;
         const name = item.goodsId.name;
         if (!totalsByGoods[name]) {
           totalsByGoods[name] = {
@@ -129,8 +135,61 @@ const getBeneficiariesReport = async (req, res) => {
   }
 };
 
+const getStockMovementsReport = async (req, res) => {
+  try {
+    const { locationId, goodsId, type, startDate, endDate } = req.query;
+    const filter = {};
+
+    if (locationId) {
+      filter.locationId = locationId;
+    } else {
+      const accessible = await getAccessibleLocationIds(req.user);
+      if (accessible) filter.locationId = { $in: accessible };
+    }
+
+    if (goodsId) filter.goodsId = goodsId;
+    if (type) filter.type = type;
+
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) filter.createdAt.$gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        filter.createdAt.$lte = end;
+      }
+    }
+
+    const movements = await StockMovement.find(filter)
+      .populate('locationId', 'name nameAm code type')
+      .populate('goodsId', 'name nameAm unit category')
+      .populate('createdBy', 'fullName username role')
+      .sort({ createdAt: -1 })
+      .limit(500);
+
+    let totalIn = 0;
+    let totalOut = 0;
+    movements.forEach(m => {
+      if (m.quantityChange >= 0) totalIn += m.quantityChange;
+      else totalOut += Math.abs(m.quantityChange);
+    });
+
+    return successResponse(res, {
+      summary: {
+        totalMovements: movements.length,
+        totalIn,
+        totalOut
+      },
+      movements
+    }, 'Stock movements report generated');
+  } catch (err) {
+    return errorResponse(res, 'Failed to generate stock movements report', 500);
+  }
+};
+
 module.exports = {
   getInventoryReport,
   getDistributionReport,
-  getBeneficiariesReport
+  getBeneficiariesReport,
+  getStockMovementsReport
 };

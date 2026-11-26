@@ -6,6 +6,7 @@ const { authenticate, requireRoles } = require('../middleware/auth');
 router.use(authenticate);
 
 router.get('/', distributionController.getDistributions);
+router.get('/verify/:receiptNo', distributionController.verifyReceiptByNumber);
 router.get('/:id', distributionController.getDistributionById);
 router.get('/:id/receipt', distributionController.getDistributionReceipt);
 

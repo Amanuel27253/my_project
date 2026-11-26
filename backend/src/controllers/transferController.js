@@ -1,7 +1,7 @@
 const StockTransfer = require('../models/StockTransfer');
 const requestTransferService = require('../services/requestTransferService');
 const { successResponse, errorResponse } = require('../utils/response');
-const { getAccessibleLocationIds } = require('../utils/locationScope');
+const { getAccessibleLocationIds, canAccessLocation } = require('../utils/locationScope');
 const { logAudit } = require('../middleware/audit');
 
 const getTransfers = async (req, res) => {
@@ -50,6 +50,14 @@ const getTransferById = async (req, res) => {
       return errorResponse(res, 'Stock transfer not found', 404);
     }
 
+    const allowed = await canAccessLocation(req.user, [
+      transfer.fromLocationId?._id || transfer.fromLocationId,
+      transfer.toLocationId?._id || transfer.toLocationId
+    ]);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied for this stock transfer', 403);
+    }
+
     return successResponse(res, transfer, 'Stock transfer retrieved');
   } catch (err) {
     return errorResponse(res, 'Failed to fetch stock transfer', 500);
@@ -62,6 +70,11 @@ const dispatchTransfer = async (req, res) => {
 
     if (!fromLocationId || !toLocationId || !items || !Array.isArray(items) || items.length === 0) {
       return errorResponse(res, 'Origin location, destination location, and items array are required', 400);
+    }
+
+    const allowed = await canAccessLocation(req.user, fromLocationId);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied: cannot dispatch stock from another office', 403);
     }
 
     const transfer = await requestTransferService.dispatchTransfer({
@@ -91,6 +104,15 @@ const confirmReceipt = async (req, res) => {
 
     if (!receivedItems || !Array.isArray(receivedItems) || receivedItems.length === 0) {
       return errorResponse(res, 'Received items array is required', 400);
+    }
+
+    const existingTransfer = await StockTransfer.findById(req.params.id);
+    if (!existingTransfer) {
+      return errorResponse(res, 'Stock transfer not found', 404);
+    }
+    const allowed = await canAccessLocation(req.user, existingTransfer.toLocationId);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied: only the receiving office can confirm receipt', 403);
     }
 
     const transfer = await requestTransferService.confirmReceipt({

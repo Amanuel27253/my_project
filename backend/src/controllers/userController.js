@@ -3,6 +3,50 @@ const Location = require('../models/Location');
 const { successResponse, errorResponse } = require('../utils/response');
 const { logAudit } = require('../middleware/audit');
 const { validatePassword } = require('../utils/passwordValidator');
+const { canAccessLocation } = require('../utils/locationScope');
+
+const isCallerSystemAdmin = (caller) => {
+  if (!caller) return true;
+  const callerRole = (caller.role || '').toUpperCase();
+  return (
+    callerRole === 'SYSTEM_ADMIN' ||
+    callerRole === 'ADMIN' ||
+    caller.username === 'admin' ||
+    !caller.role
+  );
+};
+
+const assertCallerCanManageUser = async (caller, targetUser, newRole = null, newLocationId = null) => {
+  if (!caller || isCallerSystemAdmin(caller)) return null;
+
+  const callerRole = (caller.role || '').toUpperCase();
+  if (callerRole !== 'WOREDA_OFFICER') {
+    return 'Unauthorized to manage staff accounts';
+  }
+
+  const allowedRoles = ['KEBELE_OFFICER', 'STOREKEEPER', 'STORE_MANAGER'];
+  if (targetUser && !allowedRoles.includes((targetUser.role || '').toUpperCase())) {
+    return 'Woreda Officers can only manage Kebele Record Officers and Cooperative Storekeepers';
+  }
+  if (newRole && !allowedRoles.includes(newRole.toUpperCase())) {
+    return 'Woreda Officers can only assign Kebele Record Officer or Cooperative Storekeeper roles';
+  }
+
+  if (targetUser && targetUser.locationId) {
+    const allowed = await canAccessLocation(caller, targetUser.locationId);
+    if (!allowed) {
+      return 'Access denied: target staff member is outside your Woreda jurisdiction';
+    }
+  }
+  if (newLocationId) {
+    const allowed = await canAccessLocation(caller, newLocationId);
+    if (!allowed) {
+      return 'Access denied: assigned office is outside your Woreda jurisdiction';
+    }
+  }
+
+  return null;
+};
 
 const getUsers = async (req, res) => {
   try {
@@ -51,6 +95,13 @@ const getUserById = async (req, res) => {
       return errorResponse(res, 'User not found', 404);
     }
 
+    if (req.user && !isCallerSystemAdmin(req.user) && req.user._id.toString() !== user._id.toString()) {
+      const allowed = await canAccessLocation(req.user, user.locationId?._id || user.locationId);
+      if (!allowed) {
+        return errorResponse(res, 'Access denied for this staff account', 403);
+      }
+    }
+
     return successResponse(res, user, 'User retrieved successfully');
   } catch (err) {
     return errorResponse(res, 'Failed to fetch user', 500);
@@ -86,6 +137,11 @@ const createUser = async (req, res) => {
 
         if (!locationId) {
           return errorResponse(res, 'Staff account must be assigned to a Kebele or Cooperative Store within your Woreda', 400);
+        }
+
+        const withinScope = await canAccessLocation(req.user, locationId);
+        if (!withinScope) {
+          return errorResponse(res, 'Access denied: assigned office is outside your Woreda jurisdiction', 403);
         }
       }
     }
@@ -142,6 +198,11 @@ const updateUser = async (req, res) => {
       return errorResponse(res, 'User not found', 404);
     }
 
+    const guardError = await assertCallerCanManageUser(req.user, user, role, locationId);
+    if (guardError) {
+      return errorResponse(res, guardError, 403);
+    }
+
     if (fullName) user.fullName = fullName;
     if (email !== undefined) user.email = email;
     if (phone !== undefined) user.phone = phone;
@@ -186,6 +247,11 @@ const resetPassword = async (req, res) => {
       return errorResponse(res, 'User not found', 404);
     }
 
+    const guardError = await assertCallerCanManageUser(req.user, user);
+    if (guardError) {
+      return errorResponse(res, guardError, 403);
+    }
+
     // Server-side strong password validation
     const validation = validatePassword(newPassword, user.username);
     if (!validation.isValid) {
@@ -218,6 +284,11 @@ const updateUserStatus = async (req, res) => {
 
     if (!user) {
       return errorResponse(res, 'User not found', 404);
+    }
+
+    const guardError = await assertCallerCanManageUser(req.user, user);
+    if (guardError) {
+      return errorResponse(res, guardError, 403);
     }
 
     if (status && ['active', 'inactive'].includes(status)) {

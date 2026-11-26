@@ -1,11 +1,42 @@
-const mongoose = require('mongoose');
 const StockRequest = require('../models/StockRequest');
 const StockTransfer = require('../models/StockTransfer');
 const Location = require('../models/Location');
+const User = require('../models/User');
 const Counter = require('../models/Counter');
 const Alert = require('../models/Alert');
 const Notification = require('../models/Notification');
 const inventoryService = require('./inventoryService');
+
+/**
+ * Safely send in-app notifications to specific users or active staff at an office.
+ */
+const notifyUsers = async ({ userIds = [], locationId = null, roles = [], type, message, refType, refId }) => {
+  try {
+    const targetIds = new Set(userIds.filter(Boolean).map(id => id.toString()));
+
+    if (locationId) {
+      const userQuery = { locationId, status: 'active' };
+      if (roles.length > 0) {
+        userQuery.role = { $in: roles };
+      }
+      const officeUsers = await User.find(userQuery, '_id').lean();
+      officeUsers.forEach(u => targetIds.add(u._id.toString()));
+    }
+
+    if (targetIds.size === 0) return;
+
+    const docs = Array.from(targetIds).map(uid => ({
+      userId: uid,
+      type,
+      message,
+      refType,
+      refId
+    }));
+    await Notification.insertMany(docs);
+  } catch (err) {
+    console.warn('[Notification] Failed to create notification:', err.message);
+  }
+};
 
 /**
  * Generate sequential numbers.
@@ -54,6 +85,15 @@ const createStockRequest = async ({ fromLocationId, items, userId }) => {
     requestedBy: userId
   });
 
+  await notifyUsers({
+    locationId: toLocationId,
+    roles: ['zone_officer', 'ZONE_EXPERT', 'woreda_officer', 'WOREDA_OFFICER'],
+    type: 'stock_request_submitted',
+    message: `New stock request ${requestNo} submitted by ${fromLocation.name} for review.`,
+    refType: 'StockRequest',
+    refId: request._id
+  });
+
   return request;
 };
 
@@ -76,6 +116,15 @@ const decideStockRequest = async ({ requestId, decision, itemsApproved, decision
     request.decisionNote = decisionNote || 'Rejected by officer';
     request.decidedAt = new Date();
     await request.save();
+
+    await notifyUsers({
+      userIds: [request.requestedBy],
+      type: 'stock_request_rejected',
+      message: `Stock request ${request.requestNo} was rejected: ${request.decisionNote}.`,
+      refType: 'StockRequest',
+      refId: request._id
+    });
+
     return request;
   }
 
@@ -99,6 +148,17 @@ const decideStockRequest = async ({ requestId, decision, itemsApproved, decision
     request.decisionNote = decisionNote || 'Approved';
     request.decidedAt = new Date();
     await request.save();
+
+    await notifyUsers({
+      userIds: [request.requestedBy],
+      locationId: request.toLocationId,
+      roles: ['store_manager', 'STOREKEEPER'],
+      type: 'stock_request_approved',
+      message: `Stock request ${request.requestNo} was approved and is ready for warehouse dispatch.`,
+      refType: 'StockRequest',
+      refId: request._id
+    });
+
     return request;
   }
 
@@ -163,6 +223,15 @@ const dispatchTransfer = async ({ requestId, fromLocationId, toLocationId, items
     request.status = 'dispatched';
     await request.save();
   }
+
+  await notifyUsers({
+    locationId: toLocationId,
+    roles: ['store_manager', 'STOREKEEPER', 'kebele_officer', 'KEBELE_OFFICER', 'woreda_officer', 'WOREDA_OFFICER'],
+    type: 'stock_transfer_dispatched',
+    message: `Shipment ${transferNo} has been dispatched to your office and is awaiting receipt confirmation.`,
+    refType: 'StockTransfer',
+    refId: transfer._id
+  });
 
   return transfer;
 };
@@ -234,6 +303,18 @@ const confirmReceipt = async ({ transferId, receivedItems, discrepancyNote, user
       message: `Stock transfer discrepancy on ${transfer.transferNo}: Sent vs Received mismatch. ${discrepancyNote || ''}`
     });
   }
+
+  await notifyUsers({
+    userIds: [transfer.dispatchedBy],
+    locationId: transfer.fromLocationId,
+    roles: ['zone_officer', 'ZONE_EXPERT', 'woreda_officer', 'WOREDA_OFFICER'],
+    type: hasDiscrepancy ? 'stock_transfer_discrepancy' : 'stock_transfer_received',
+    message: hasDiscrepancy
+      ? `Discrepancy reported on transfer ${transfer.transferNo}: ${discrepancyNote || 'Sent vs received mismatch'}.`
+      : `Transfer ${transfer.transferNo} receipt confirmed in full.`,
+    refType: 'StockTransfer',
+    refId: transfer._id
+  });
 
   return transfer;
 };

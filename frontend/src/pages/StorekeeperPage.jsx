@@ -169,66 +169,83 @@ export const StorekeeperPage = () => {
   };
 
   return (
-    <div className="page-body">
-      {/* Title & Scope */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <span className="badge badge-info" style={{ fontWeight: 700 }}>
-            STOREKEEPER MODULE
-          </span>
-          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            {storeData?.name || 'Consumer Cooperative Store'} • Code: <strong>{storeData?.code || 'COOP-STORE'}</strong>
-          </span>
+    <div>
+      {/* Hero Workstation Header */}
+      <div className="hero-banner" style={{ background: 'linear-gradient(135deg, #581c87 0%, #7e22ce 55%, #9333ea 100%)' }}>
+        <div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+            <span className="hero-pill">COOPERATIVE STOREKEEPER POS</span>
+            <span className="hero-pill">
+              {storeData?.code || 'COOP-STORE'}
+            </span>
+          </div>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.2rem' }}>
+            {storeData?.name || (currentLang === 'am' ? 'የሸማቾች ማህበር መደብር አስተዳደር' : 'Cooperative Store Point-of-Sale & Inventory')}
+          </h1>
+          <p style={{ color: '#f3e8ff', fontSize: '0.88rem' }}>
+            {currentLang === 'am'
+              ? 'ቀላል የስቶክ ክምችት፣ ቆጣሪ የሽያጭ ነጥብ (POS)፣ የኤስኤምኤስ እና የመንደር ማስታወቂያ ሰሌዳ'
+              : 'Live stock balances, counter POS quota verification, automated SMS dispatch, and notice posters'}
+          </p>
         </div>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a' }}>
-          {storeData?.name || (currentLang === 'am' ? 'የሸማቾች ማህበር መደብር አስተዳደር' : 'Cooperative Store Point-of-Sale & Inventory')}
-        </h1>
-        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-          {currentLang === 'am'
-            ? 'ቀላል የስቶክ ክምችት፣ ቆጣሪ የሽያጭ ነጥብ (POS)፣ የኤስኤምኤስ እና የመንደር ማስታወቂያ ሰሌዳ'
-            : 'Simplified stock balance tracking, counter POS quota verification, automated SMS dispatch, and notice posters'}
-        </p>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setActiveTab('receive')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <ArrowDownCircle size={15} /> {currentLang === 'am' ? 'ሸቀጥ ተቀበል' : 'Receive Stock'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('pos')} className="btn" style={{ background: '#ffffff', color: '#6b21a8', fontWeight: 700 }}>
+            <CreditCard size={15} /> {currentLang === 'am' ? 'POS ሽያጭ' : 'Counter POS'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('report')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <FileSpreadsheet size={15} /> {currentLang === 'am' ? 'የዕለት ሪፖርት' : 'Daily Report'}
+          </button>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+      {/* Segmented Tabs */}
+      <div className="tab-bar">
         <button
+          type="button"
           onClick={() => setActiveTab('overview')}
-          className={`btn btn-sm ${activeTab === 'overview' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'overview' ? 'active' : ''}`}
         >
-          <Store size={16} />
+          <Store size={15} />
           <span>1. {currentLang === 'am' ? 'የመደብር ክምችት' : 'Store Stock Overview'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('receive')}
-          className={`btn btn-sm ${activeTab === 'receive' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'receive' ? 'active' : ''}`}
         >
-          <ArrowDownCircle size={16} />
+          <ArrowDownCircle size={15} />
           <span>2. {currentLang === 'am' ? 'ሸቀጥ መቀበያ' : 'Receive Stock'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('pos')}
-          className={`btn btn-sm ${activeTab === 'pos' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'pos' ? 'active' : ''}`}
         >
-          <CreditCard size={16} />
+          <CreditCard size={15} />
           <span>3. {currentLang === 'am' ? 'ቆጣሪ የደብተር ማረጋገጫ (POS)' : 'Counter POS (Verify ደብተር)'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('notices')}
-          className={`btn btn-sm ${activeTab === 'notices' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'notices' ? 'active' : ''}`}
         >
-          <MessageSquare size={16} />
+          <MessageSquare size={15} />
           <span>4. {currentLang === 'am' ? 'ኤስኤምኤስና ማስታወቂያ' : 'SMS & Notice Poster'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('report')}
-          className={`btn btn-sm ${activeTab === 'report' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'report' ? 'active' : ''}`}
         >
-          <FileSpreadsheet size={16} />
+          <FileSpreadsheet size={15} />
           <span>5. {currentLang === 'am' ? 'የዕለት ሪፖርት' : 'Daily Stock & Cash Report'}</span>
         </button>
       </div>
@@ -247,22 +264,22 @@ export const StorekeeperPage = () => {
         </div>
       )}
 
-      {/* Module 1: Store Overview (Simplified Stock Balance Model) */}
+      {/* Module 1: Store Overview */}
       {activeTab === 'overview' && (
         <div>
           <div className="grid-cards" style={{ marginBottom: '1.5rem' }}>
             <div className="card">
               <span className="card-label">Edible Cooking Oil</span>
               <div className="card-value" style={{ color: '#16a34a' }}>
-                {storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('oil'))?.totalStock?.toLocaleString() || '5,000'} Liters
+                {(storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('oil'))?.totalStock || 0).toLocaleString()} Liters
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Simplified Store Stock Counter</span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Store Stock Balance</span>
             </div>
 
             <div className="card">
               <span className="card-label">Sugar Stock</span>
               <div className="card-value" style={{ color: '#1e3a8a' }}>
-                {storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('sugar'))?.totalStock?.toLocaleString() || '4,000'} Kg
+                {(storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('sugar'))?.totalStock || 0).toLocaleString()} Kg
               </div>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Available for distribution</span>
             </div>
@@ -270,7 +287,7 @@ export const StorekeeperPage = () => {
             <div className="card">
               <span className="card-label">Wheat Flour</span>
               <div className="card-value" style={{ color: '#d97706' }}>
-                {storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('wheat'))?.totalStock?.toLocaleString() || '10,000'} Kg
+                {(storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('wheat'))?.totalStock || 0).toLocaleString()} Kg
               </div>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Subsidized flour</span>
             </div>
@@ -278,7 +295,7 @@ export const StorekeeperPage = () => {
             <div className="card">
               <span className="card-label">Teff</span>
               <div className="card-value" style={{ color: '#2563eb' }}>
-                {storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('teff'))?.totalStock?.toLocaleString() || '6,000'} Kg
+                {(storeData?.stocks?.find(s => s.goodsName.toLowerCase().includes('teff'))?.totalStock || 0).toLocaleString()} Kg
               </div>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Regional allocation</span>
             </div>
@@ -286,10 +303,10 @@ export const StorekeeperPage = () => {
 
           <div className="card" style={{ padding: '1.5rem', background: '#fff' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-              Simplified Stock Balance Model (No Warehouse Overhead)
+              Live Cooperative Store Stock Balances
             </h3>
             <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1.25rem' }}>
-              When the Woreda allocates stock, confirming receipt directly increments the store balance. When storekeepers execute POS handovers, the system atomically deducts from the balance.
+              Confirming incoming Woreda allocations adds stock directly here, and Counter POS handovers automatically deduct sold quantities.
             </p>
 
             <div className="table-responsive">

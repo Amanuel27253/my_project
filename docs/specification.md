@@ -182,7 +182,7 @@ The three team members will work in a shared Git repository. Each feature will b
 The results will be recorded in a short requirements note after each visit, and the numbered requirements in Chapter Four will be updated from it.
 
 ### 3.3 System Analysis and Design Techniques
-The project will use UML for analysis and design: use case diagrams for actors and functions, activity and sequence diagrams for workflows, a class diagram for objects, and an ERD for the database. In this version of the document these models are described in text, and the diagrams will be drawn and added after the basic implementation is working.
+The project will use UML for analysis and design: use case diagrams for actors and functions, activity and sequence diagrams for workflows, a class diagram for objects, and an ERD for the database. Visual Mermaid diagrams covering the Three-Tier Architecture, Use Cases, Supply-Chain Sequence, and Database ERD are documented in [docs/diagrams.md](diagrams.md).
 
 ### 3.4 Development Tools and Technologies
 - **Frontend:** React.js, react-i18next for Amharic and English.

@@ -67,7 +67,7 @@ export const AdminSidebar = ({ isOpen = false, onClose = () => {} }) => {
           onClick={handleLinkClick}
         >
           <Users size={17} />
-          <span>User Accounts & RBAC</span>
+          <span>{t('nav.users', 'User Accounts & RBAC')}</span>
         </Link>
 
         <div className="admin-section-label">
@@ -80,7 +80,7 @@ export const AdminSidebar = ({ isOpen = false, onClose = () => {} }) => {
           onClick={handleLinkClick}
         >
           <MapPin size={17} />
-          <span>Administrative Hierarchy</span>
+          <span>{t('nav.offices', 'Administrative Hierarchy')}</span>
         </Link>
 
         <Link
@@ -89,7 +89,7 @@ export const AdminSidebar = ({ isOpen = false, onClose = () => {} }) => {
           onClick={handleLinkClick}
         >
           <Package size={17} />
-          <span>Goods & Price Catalog</span>
+          <span>{t('nav.goods', 'Goods & Price Catalog')}</span>
         </Link>
 
         <Link
@@ -98,7 +98,7 @@ export const AdminSidebar = ({ isOpen = false, onClose = () => {} }) => {
           onClick={handleLinkClick}
         >
           <Layers size={17} />
-          <span>Quota Policy Formulas</span>
+          <span>{t('nav.quotaRules', 'Quota Policy Formulas')}</span>
         </Link>
 
         <div className="admin-section-label">
@@ -120,7 +120,7 @@ export const AdminSidebar = ({ isOpen = false, onClose = () => {} }) => {
           onClick={handleLinkClick}
         >
           <History size={17} />
-          <span>Immutable Audit Logs</span>
+          <span>{t('nav.auditLog', 'Immutable Audit Logs')}</span>
         </NavLink>
 
         <div className="admin-section-label">

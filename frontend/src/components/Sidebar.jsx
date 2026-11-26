@@ -124,6 +124,11 @@ export const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
           <span>{t('nav.inventory', 'Inventory & Stock')}</span>
         </NavLink>
 
+        <NavLink to="/requests" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} onClick={handleLinkClick}>
+          <ArrowRightLeft size={18} />
+          <span>{t('nav.stockRequests', 'Stock Requests & Transfers')}</span>
+        </NavLink>
+
         <NavLink to="/distribution" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`} onClick={handleLinkClick}>
           <Send size={18} />
           <span>{t('nav.distribution', 'Distribution & Receipts')}</span>

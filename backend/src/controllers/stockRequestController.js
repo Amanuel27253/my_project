@@ -1,7 +1,7 @@
 const StockRequest = require('../models/StockRequest');
 const requestTransferService = require('../services/requestTransferService');
 const { successResponse, errorResponse } = require('../utils/response');
-const { getAccessibleLocationIds } = require('../utils/locationScope');
+const { getAccessibleLocationIds, canAccessLocation } = require('../utils/locationScope');
 const { logAudit } = require('../middleware/audit');
 
 const getStockRequests = async (req, res) => {
@@ -50,6 +50,14 @@ const getStockRequestById = async (req, res) => {
       return errorResponse(res, 'Stock request not found', 404);
     }
 
+    const allowed = await canAccessLocation(req.user, [
+      request.fromLocationId?._id || request.fromLocationId,
+      request.toLocationId?._id || request.toLocationId
+    ]);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied for this stock request', 403);
+    }
+
     return successResponse(res, request, 'Stock request retrieved');
   } catch (err) {
     return errorResponse(res, 'Failed to fetch stock request', 500);
@@ -62,6 +70,11 @@ const createStockRequest = async (req, res) => {
 
     if (!fromLocationId || !items || !Array.isArray(items) || items.length === 0) {
       return errorResponse(res, 'Requesting location and items array are required', 400);
+    }
+
+    const allowed = await canAccessLocation(req.user, fromLocationId);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied: cannot submit request for another office', 403);
     }
 
     const request = await requestTransferService.createStockRequest({
@@ -90,6 +103,15 @@ const decideStockRequest = async (req, res) => {
       return errorResponse(res, "Decision must be 'approve' or 'reject'", 400);
     }
 
+    const existing = await StockRequest.findById(req.params.id);
+    if (!existing) {
+      return errorResponse(res, 'Stock request not found', 404);
+    }
+    const allowed = await canAccessLocation(req.user, existing.toLocationId);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied: only the supplying office can decide this request', 403);
+    }
+
     const request = await requestTransferService.decideStockRequest({
       requestId: req.params.id,
       decision,
@@ -115,6 +137,11 @@ const cancelStockRequest = async (req, res) => {
     const request = await StockRequest.findById(req.params.id);
     if (!request) {
       return errorResponse(res, 'Stock request not found', 404);
+    }
+
+    const allowed = await canAccessLocation(req.user, request.fromLocationId);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied: only the requesting office can cancel this request', 403);
     }
 
     if (request.status !== 'pending') {

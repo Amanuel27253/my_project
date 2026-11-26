@@ -57,6 +57,13 @@ export const AdminPage = () => {
   const [backupNotes, setBackupNotes] = useState('');
   const [isBackingUp, setIsBackingUp] = useState(false);
 
+  // Alert Threshold Settings (BR-14)
+  const [thresholdForm, setThresholdForm] = useState({
+    expiryWarningDays: 30,
+    transferOverdueDays: 3
+  });
+  const [savingSettings, setSavingSettings] = useState(false);
+
   // Modals
   const [showUserModal, setShowUserModal] = useState(false);
   const [showOfficeModal, setShowOfficeModal] = useState(false);
@@ -129,12 +136,42 @@ export const AdminPage = () => {
 
   const fetchSecurityData = async () => {
     try {
-      const res = await api.get('/distribution-management/admin/security-overview');
-      if (res.data.success) {
-        setSecurityData(res.data.data);
+      const [secRes, setRes] = await Promise.all([
+        api.get('/distribution-management/admin/security-overview'),
+        api.get('/settings')
+      ]);
+      if (secRes.data.success) {
+        setSecurityData(secRes.data.data);
+      }
+      if (setRes.data.success) {
+        const list = setRes.data.data || [];
+        const expiry = list.find(s => s.key === 'expiryWarningDays');
+        const overdue = list.find(s => s.key === 'transferOverdueDays');
+        setThresholdForm({
+          expiryWarningDays: expiry ? Number(expiry.value) : 30,
+          transferOverdueDays: overdue ? Number(overdue.value) : 3
+        });
       }
     } catch (err) {
       console.warn('Security overview fetch error:', err.message);
+    }
+  };
+
+  const handleSaveThresholds = async (e) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setMsg('');
+    setErrorMsg('');
+    try {
+      await Promise.all([
+        api.put('/settings/expiryWarningDays', { value: Number(thresholdForm.expiryWarningDays) }),
+        api.put('/settings/transferOverdueDays', { value: Number(thresholdForm.transferOverdueDays) })
+      ]);
+      setMsg('Alert monitoring thresholds updated successfully');
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to update threshold settings');
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -171,7 +208,16 @@ export const AdminPage = () => {
       if (res.data.success) {
         setMsg(`User '${userForm.username}' created successfully`);
         setShowUserModal(false);
-        setUserForm({ fullName: '', username: '', email: '', password: '', role: 'kebele_officer', locationId: '', language: 'am' });
+        setUserForm({
+          fullName: '',
+          username: '',
+          email: '',
+          password: '',
+          role: 'WOREDA_OFFICER',
+          locationId: '',
+          language: 'am',
+          mustChangePassword: true
+        });
         fetchData();
       }
     } catch (err) {
@@ -279,10 +325,10 @@ export const AdminPage = () => {
       <div className="page-header-banner">
         <div>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-            {t('nav.settings', 'System Administration Console')}
+            {t('admin.title', 'System Administration Console')}
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Users, administrative office tiers, essential goods catalog, and family quota rules
+            {t('admin.subtitle', 'Users, administrative office tiers, essential goods catalog, and family quota rules')}
           </p>
         </div>
       </div>
@@ -558,6 +604,45 @@ export const AdminPage = () => {
             </div>
           </div>
 
+          {/* Alert & Monitoring Thresholds (BR-14) */}
+          <div className="card" style={{ padding: '1.5rem', background: '#fff', marginBottom: '1.5rem' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.35rem', color: '#1e3a8a' }}>
+              Alert & Monitoring Thresholds (BR-14)
+            </h3>
+            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '1rem' }}>
+              Configure automated rule thresholds used by the daily alert scanner.
+            </p>
+            <form onSubmit={handleSaveThresholds} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="form-group" style={{ marginBottom: 0, minWidth: '220px' }}>
+                <label>Expiry Warning Window (Days)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="365"
+                  className="form-control"
+                  value={thresholdForm.expiryWarningDays}
+                  onChange={(e) => setThresholdForm({ ...thresholdForm, expiryWarningDays: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0, minWidth: '220px' }}>
+                <label>Overdue In-Transit Threshold (Days)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="90"
+                  className="form-control"
+                  value={thresholdForm.transferOverdueDays}
+                  onChange={(e) => setThresholdForm({ ...thresholdForm, transferOverdueDays: e.target.value })}
+                  required
+                />
+              </div>
+              <button type="submit" disabled={savingSettings} className="btn btn-primary">
+                {savingSettings ? 'Saving...' : 'Save Thresholds'}
+              </button>
+            </form>
+          </div>
+
           {/* Database Backup Section */}
           <div className="card" style={{ padding: '1.5rem', background: '#fff', marginBottom: '1.5rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -622,13 +707,9 @@ export const AdminPage = () => {
                     ))
                   ) : (
                     <tr>
-                      <td><code>BACKUP-NSZ-20261113-SNAPSHOT</code></td>
-                      <td>{new Date().toLocaleString()}</td>
-                      <td>System Administrator</td>
-                      <td><strong>118,520</strong> records</td>
-                      <td>142.2 KB</td>
-                      <td><small><code>a8f3b2c1d4e5f6...</code></small></td>
-                      <td><span className="badge badge-success">COMPLETED</span></td>
+                      <td colSpan="7" style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                        No database backup snapshots recorded yet. Trigger a backup above to create the first snapshot.
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -665,11 +746,9 @@ export const AdminPage = () => {
                     ))
                   ) : (
                     <tr>
-                      <td>{new Date().toLocaleTimeString()}</td>
-                      <td><span className="badge badge-info">SYSTEM_INIT</span></td>
-                      <td>Platform</td>
-                      <td>admin</td>
-                      <td><small>North Shewa Zone system initialized with enterprise security</small></td>
+                      <td colSpan="5" style={{ textAlign: 'center', padding: '1.5rem', color: 'var(--text-muted)' }}>
+                        No recent security or audit events recorded yet.
+                      </td>
                     </tr>
                   )}
                 </tbody>

@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
 const { successResponse, errorResponse } = require('./utils/response');
 
 // Pre-load and register all Mongoose models
@@ -22,6 +23,8 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const alertRoutes = require('./routes/alertRoutes');
 const auditLogRoutes = require('./routes/auditLogRoutes');
+const notificationRoutes = require('./routes/notificationRoutes');
+const settingRoutes = require('./routes/settingRoutes');
 const enterpriseRoutes = require('./routes/enterpriseDistributionRoutes');
 
 const app = express();
@@ -40,6 +43,19 @@ app.use(express.urlencoded({ extended: true }));
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    success: false,
+    message: 'Too many requests from this IP. Please slow down and try again shortly.'
+  }
+});
+app.use('/api/v1', apiLimiter);
 
 // Health check endpoint
 app.get('/api/v1/health', (req, res) => {
@@ -72,6 +88,8 @@ app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/reports', reportRoutes);
 app.use('/api/v1/alerts', alertRoutes);
 app.use('/api/v1/audit-logs', auditLogRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/settings', settingRoutes);
 app.use('/api/v1/distribution-management', enterpriseRoutes);
 
 // 404 Handler

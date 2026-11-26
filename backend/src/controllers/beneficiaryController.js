@@ -2,7 +2,7 @@ const Beneficiary = require('../models/Beneficiary');
 const Location = require('../models/Location');
 const Counter = require('../models/Counter');
 const { successResponse, errorResponse } = require('../utils/response');
-const { getAccessibleLocationIds } = require('../utils/locationScope');
+const { getAccessibleLocationIds, canAccessLocation } = require('../utils/locationScope');
 const { logAudit } = require('../middleware/audit');
 
 /**
@@ -115,6 +115,11 @@ const getBeneficiaryById = async (req, res) => {
 
     if (!beneficiary) {
       return errorResponse(res, 'Beneficiary not found', 404);
+    }
+
+    const allowed = await canAccessLocation(req.user, [beneficiary.kebeleId?._id || beneficiary.kebeleId, beneficiary.woredaId?._id || beneficiary.woredaId]);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied for this household record', 403);
     }
 
     return successResponse(res, beneficiary, 'Beneficiary retrieved successfully');
@@ -249,6 +254,10 @@ const registerBeneficiary = async (req, res) => {
     if (!kebele || kebele.type !== 'kebele') {
       return errorResponse(res, 'Invalid Kebele office selected', 400);
     }
+    const canRegister = await canAccessLocation(req.user, kebele._id);
+    if (!canRegister) {
+      return errorResponse(res, 'Access denied: cannot register households outside your Kebele office', 403);
+    }
     const woredaId = kebele.parentId;
 
     // Generate Hierarchical Unique Household Ration ID (e.g. NSZ-W01-K04-000125)
@@ -332,6 +341,11 @@ const updateFamilyMembers = async (req, res) => {
       return errorResponse(res, 'Household not found', 404);
     }
 
+    const canModify = await canAccessLocation(req.user, [beneficiary.kebeleId, beneficiary.woredaId]);
+    if (!canModify) {
+      return errorResponse(res, 'Access denied for this household record', 403);
+    }
+
     const primaryFayda = beneficiary.faydaId || beneficiary.idNumber;
     const seenDepIds = new Set();
     seenDepIds.add(primaryFayda.toUpperCase());
@@ -401,6 +415,11 @@ const verifyBeneficiary = async (req, res) => {
       return errorResponse(res, 'Beneficiary not found', 404);
     }
 
+    const canVerify = await canAccessLocation(req.user, [beneficiary.kebeleId, beneficiary.woredaId]);
+    if (!canVerify) {
+      return errorResponse(res, 'Access denied for this household record', 403);
+    }
+
     beneficiary.status = 'verified';
     beneficiary.verifiedBy = req.user._id;
     beneficiary.verifiedAt = new Date();
@@ -429,6 +448,11 @@ const suspendBeneficiary = async (req, res) => {
       return errorResponse(res, 'Beneficiary not found', 404);
     }
 
+    const canSuspend = await canAccessLocation(req.user, [beneficiary.kebeleId, beneficiary.woredaId]);
+    if (!canSuspend) {
+      return errorResponse(res, 'Access denied for this household record', 403);
+    }
+
     beneficiary.status = 'suspended';
     beneficiary.suspendReason = reason;
     await beneficiary.save();
@@ -455,6 +479,14 @@ const requestHouseholdTransfer = async (req, res) => {
     const beneficiary = await Beneficiary.findById(id).populate('kebeleId woredaId');
     if (!beneficiary) {
       return errorResponse(res, 'Household not found', 404);
+    }
+
+    const canTransfer = await canAccessLocation(req.user, [
+      beneficiary.kebeleId?._id || beneficiary.kebeleId,
+      beneficiary.woredaId?._id || beneficiary.woredaId
+    ]);
+    if (!canTransfer) {
+      return errorResponse(res, 'Access denied for this household transfer request', 403);
     }
 
     const targetKebele = await Location.findById(targetKebeleId).populate('parentId');
@@ -490,6 +522,14 @@ const approveHouseholdTransfer = async (req, res) => {
     const beneficiary = await Beneficiary.findById(id).populate('kebeleId');
     if (!beneficiary) {
       return errorResponse(res, 'Household not found', 404);
+    }
+
+    const canApprove = await canAccessLocation(req.user, [
+      beneficiary.kebeleId?._id || beneficiary.kebeleId,
+      beneficiary.woredaId?._id || beneficiary.woredaId
+    ]);
+    if (!canApprove) {
+      return errorResponse(res, 'Access denied: cannot approve transfer outside your jurisdiction', 403);
     }
 
     const pendingTransfer = beneficiary.transferHistory[transferIndex] ||
@@ -560,6 +600,11 @@ const getBookletSlipData = async (req, res) => {
       return errorResponse(res, 'Beneficiary not found', 404);
     }
 
+    const allowed = await canAccessLocation(req.user, [beneficiary.kebeleId?._id || beneficiary.kebeleId, beneficiary.woredaId?._id || beneficiary.woredaId]);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied for this household booklet', 403);
+    }
+
     const slip = {
       rationCardId: beneficiary.rationCardId,
       headName: beneficiary.headName,
@@ -590,11 +635,156 @@ const getBookletSlipData = async (req, res) => {
   }
 };
 
+const bulkImportBeneficiaries = async (req, res) => {
+  try {
+    const { kebeleId, households } = req.body;
+
+    if (!kebeleId || !Array.isArray(households) || households.length === 0) {
+      return errorResponse(res, 'Kebele office and a non-empty households array are required', 400);
+    }
+
+    if (households.length > 200) {
+      return errorResponse(res, 'Maximum 200 households can be imported per batch', 400);
+    }
+
+    const kebele = await Location.findById(kebeleId);
+    if (!kebele || kebele.type !== 'kebele') {
+      return errorResponse(res, 'Invalid Kebele office selected', 400);
+    }
+
+    const allowed = await canAccessLocation(req.user, kebele._id);
+    if (!allowed) {
+      return errorResponse(res, 'Access denied: cannot import households outside your Kebele office', 403);
+    }
+
+    const kebeleCode = kebele.code.replace(/[^A-Z0-9-]/gi, '').toUpperCase();
+    const counterKey = `RATION-${kebeleCode}`;
+    const seenIdsInBatch = new Set();
+    const imported = [];
+    const skipped = [];
+    let totalNewMembers = 0;
+
+    for (let idx = 0; idx < households.length; idx++) {
+      const row = households[idx] || {};
+      const rowNum = idx + 1;
+      const headName = (row.headName || '').trim();
+      const gender = (row.gender || 'male').trim().toLowerCase();
+      const primaryId = (row.faydaId || row.idNumber || '').trim();
+      const phone = (row.phone || '').trim();
+      const familySize = Math.max(1, Number(row.familySize) || 1);
+
+      if (!headName || !primaryId || !phone || !['male', 'female'].includes(gender)) {
+        skipped.push({
+          row: rowNum,
+          headName: headName || '(Missing)',
+          idNumber: primaryId || '(Missing)',
+          reason: 'Missing required fields (headName, valid gender, idNumber, phone)'
+        });
+        continue;
+      }
+
+      if (/^\d+$/.test(primaryId) && primaryId.length !== 12) {
+        skipped.push({
+          row: rowNum,
+          headName,
+          idNumber: primaryId,
+          reason: 'Numeric Fayda ID must be exactly 12 digits'
+        });
+        continue;
+      }
+
+      const cleanIdUpper = primaryId.toUpperCase();
+      if (seenIdsInBatch.has(cleanIdUpper)) {
+        skipped.push({
+          row: rowNum,
+          headName,
+          idNumber: primaryId,
+          reason: 'Duplicate ID within uploaded CSV file'
+        });
+        continue;
+      }
+
+      const collision = await checkGlobalIdCollision(primaryId);
+      if (collision) {
+        skipped.push({
+          row: rowNum,
+          headName,
+          idNumber: primaryId,
+          reason: `Already registered in ${collision.kebeleName} (${collision.headName})`
+        });
+        continue;
+      }
+
+      seenIdsInBatch.add(cleanIdUpper);
+      const seq = await Counter.getNextSequence(counterKey);
+      const rationCardId = `${kebeleCode}-${String(seq).padStart(6, '0')}`;
+      const isFayda = row.idType === 'fayda' || /^\d{12}$/.test(primaryId);
+
+      const created = await Beneficiary.create({
+        rationCardId,
+        faydaId: primaryId,
+        idNumber: primaryId,
+        idType: isFayda ? 'fayda' : 'kebele',
+        headName,
+        gender,
+        maritalStatus: row.maritalStatus || 'Married',
+        phone,
+        got: (row.got || '').trim() || (kebele.gots && kebele.gots[0]) || 'Got 01',
+        houseNumber: (row.houseNumber || '').trim(),
+        address: (row.address || '').trim(),
+        kebeleId: kebele._id,
+        woredaId: kebele.parentId,
+        familyMembers: [],
+        familySize,
+        status: 'verified',
+        registeredBy: req.user._id,
+        verifiedBy: req.user._id,
+        verifiedAt: new Date()
+      });
+
+      imported.push(created);
+      totalNewMembers += familySize;
+    }
+
+    if (imported.length > 0) {
+      await Location.findByIdAndUpdate(kebele._id, {
+        $inc: { householdCount: imported.length, population: totalNewMembers }
+      });
+      if (kebele.parentId) {
+        await Location.findByIdAndUpdate(kebele.parentId, {
+          $inc: { householdCount: imported.length, population: totalNewMembers }
+        });
+      }
+    }
+
+    await logAudit(req, 'BENEFICIARY_BULK_IMPORT', 'Beneficiary', kebele._id, {
+      kebeleCode,
+      importedCount: imported.length,
+      skippedCount: skipped.length
+    });
+
+    return successResponse(
+      res,
+      {
+        importedCount: imported.length,
+        skippedCount: skipped.length,
+        imported,
+        skipped
+      },
+      `Imported ${imported.length} household(s)${skipped.length > 0 ? `, skipped ${skipped.length} invalid/duplicate row(s)` : ''}`,
+      201
+    );
+  } catch (err) {
+    return errorResponse(res, err.message || 'Bulk household import failed', 500);
+  }
+};
+
 module.exports = {
   getBeneficiaries,
   getBeneficiaryById,
   checkIdAvailability,
   registerBeneficiary,
+  bulkImportBeneficiaries,
   updateFamilyMembers,
   verifyBeneficiary,
   suspendBeneficiary,

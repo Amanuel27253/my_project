@@ -10,11 +10,12 @@ import {
   Truck,
   AlertTriangle,
   X,
-  FileCheck
+  FileCheck,
+  Printer
 } from 'lucide-react';
 
 export const StockRequestsPage = () => {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const { t } = useTranslation();
 
   const [activeTab, setActiveTab] = useState('requests'); // 'requests' or 'transfers'
@@ -29,9 +30,11 @@ export const StockRequestsPage = () => {
   const [showDecideModal, setShowDecideModal] = useState(false);
   const [showDispatchModal, setShowDispatchModal] = useState(false);
   const [showReceiveModal, setShowReceiveModal] = useState(false);
+  const [showTransferNoteModal, setShowTransferNoteModal] = useState(false);
 
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [selectedTransfer, setSelectedTransfer] = useState(null);
+  const [noteTransfer, setNoteTransfer] = useState(null);
 
   // Forms
   const [reqItems, setReqItems] = useState([{ goodsId: '', quantityRequested: '' }]);
@@ -213,10 +216,10 @@ export const StockRequestsPage = () => {
       <div className="page-header-banner">
         <div>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-            {t('nav.stockRequests', 'Stock Requests & Supply Transfers')}
+            {t('requests.title', 'Stock Requests & Supply Transfers')}
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Multi-level requisition workflow: Kebele ➔ Woreda ➔ Zone
+            {t('requests.subtitle', 'Multi-level requisition workflow: Kebele -> Woreda -> Zone')}
           </p>
         </div>
 
@@ -225,7 +228,7 @@ export const StockRequestsPage = () => {
           className="btn btn-primary"
         >
           <PlusCircle size={16} />
-          {t('stockRequests.createRequest', 'Submit Stock Request')}
+          {t('requests.createRequest', 'Submit Stock Request')}
         </button>
       </div>
 
@@ -244,20 +247,22 @@ export const StockRequestsPage = () => {
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>
+      <div className="tab-bar">
         <button
+          type="button"
           onClick={() => setActiveTab('requests')}
-          className={`btn ${activeTab === 'requests' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'requests' ? 'active' : ''}`}
         >
           <FileCheck size={16} />
-          Stock Requests ({requests.length})
+          {t('requests.requestsTab', 'Stock Requests')} ({requests.length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('transfers')}
-          className={`btn ${activeTab === 'transfers' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'transfers' ? 'active' : ''}`}
         >
           <Truck size={16} />
-          Shipment Transfers ({transfers.length})
+          {t('requests.transfersTab', 'Shipment Transfers')} ({transfers.length})
         </button>
       </div>
 
@@ -324,7 +329,7 @@ export const StockRequestsPage = () => {
                             </button>
                           </>
                         )}
-                        {req.status === 'approved' && (user.role === 'admin' || user.role === 'store_manager') && (
+                        {req.status === 'approved' && hasRole('SYSTEM_ADMIN', 'STOREKEEPER') && (
                           <button
                             onClick={() => {
                               setSelectedRequest(req);
@@ -397,23 +402,35 @@ export const StockRequestsPage = () => {
                     <td>{getStatusBadge(trf.status)}</td>
                     <td>{new Date(trf.dispatchedAt).toLocaleDateString()}</td>
                     <td>
-                      {trf.status === 'in_transit' && (
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {trf.status === 'in_transit' && (
+                          <button
+                            onClick={() => {
+                              setSelectedTransfer(trf);
+                              const inputs = {};
+                              trf.items.forEach(i => {
+                                inputs[`${i.goodsId._id || i.goodsId}_${i.batchNumber}`] = i.quantitySent;
+                              });
+                              setReceivedInputs(inputs);
+                              setDiscrepancyNote('');
+                              setShowReceiveModal(true);
+                            }}
+                            className="btn btn-primary btn-sm"
+                          >
+                            Confirm Receipt
+                          </button>
+                        )}
                         <button
                           onClick={() => {
-                            setSelectedTransfer(trf);
-                            const inputs = {};
-                            trf.items.forEach(i => {
-                              inputs[`${i.goodsId._id || i.goodsId}_${i.batchNumber}`] = i.quantitySent;
-                            });
-                            setReceivedInputs(inputs);
-                            setDiscrepancyNote('');
-                            setShowReceiveModal(true);
+                            setNoteTransfer(trf);
+                            setShowTransferNoteModal(true);
                           }}
-                          className="btn btn-primary btn-sm"
+                          className="btn btn-secondary btn-sm"
+                          title="Print Official Transfer Note (FR-TRF-04)"
                         >
-                          Confirm Receipt
+                          <Printer size={14} /> Transfer Note
                         </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -709,6 +726,95 @@ export const StockRequestsPage = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Printable Official Transfer Note (FR-TRF-04) */}
+      {showTransferNoteModal && noteTransfer && (
+        <div className="modal-backdrop">
+          <div className="modal-content" style={{ maxWidth: '720px' }}>
+            <div className="page-header-banner no-print">
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Official Stock Transfer Note</h3>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button onClick={() => window.print()} className="btn btn-primary btn-sm">
+                  <Printer size={15} /> Print / Save PDF
+                </button>
+                <button onClick={() => setShowTransferNoteModal(false)} className="btn btn-secondary btn-sm">
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="printable-document" style={{ border: '1px solid #cbd5e1', borderRadius: '8px', padding: '1.5rem', background: '#fff' }}>
+              <div style={{ textAlign: 'center', borderBottom: '2px solid #0f172a', paddingBottom: '0.85rem', marginBottom: '1rem' }}>
+                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
+                  NORTH SHEWA ZONE ADMINISTRATION — OFFICIAL TRANSFER NOTE
+                </h2>
+                <p style={{ fontSize: '0.82rem', color: '#475569' }}>
+                  Amhara Regional State • Subsidized Essential Goods Supply Chain
+                </p>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                <div><strong>Transfer No:</strong> <code>{noteTransfer.transferNo}</code></div>
+                <div><strong>Status:</strong> {noteTransfer.status?.replace(/_/g, ' ').toUpperCase()}</div>
+                <div><strong>Origin Store:</strong> {noteTransfer.fromLocationId?.name} ({noteTransfer.fromLocationId?.code})</div>
+                <div><strong>Destination Store:</strong> {noteTransfer.toLocationId?.name} ({noteTransfer.toLocationId?.code})</div>
+                <div><strong>Dispatched At:</strong> {new Date(noteTransfer.dispatchedAt).toLocaleString()}</div>
+                <div><strong>Dispatched By:</strong> {noteTransfer.dispatchedBy?.fullName || noteTransfer.dispatchedBy?.username}</div>
+                {noteTransfer.receivedAt && (
+                  <>
+                    <div><strong>Received At:</strong> {new Date(noteTransfer.receivedAt).toLocaleString()}</div>
+                    <div><strong>Received By:</strong> {noteTransfer.receivedBy?.fullName || noteTransfer.receivedBy?.username}</div>
+                  </>
+                )}
+              </div>
+
+              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '1rem', fontSize: '0.84rem' }}>
+                <thead>
+                  <tr>
+                    <th>Commodity</th>
+                    <th>FEFO Batch</th>
+                    <th>Expiry Date</th>
+                    <th>Qty Sent</th>
+                    <th>Qty Received</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {noteTransfer.items?.map((item, idx) => (
+                    <tr key={idx}>
+                      <td><strong>{item.goodsId?.name}</strong></td>
+                      <td><code>{item.batchNumber}</code></td>
+                      <td>{item.expiryDate ? new Date(item.expiryDate).toLocaleDateString() : '—'}</td>
+                      <td><strong>{item.quantitySent} {item.goodsId?.unit}</strong></td>
+                      <td>
+                        {noteTransfer.status === 'in_transit'
+                          ? 'Pending Receipt'
+                          : `${item.quantityReceived} ${item.goodsId?.unit}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {noteTransfer.discrepancyNote && (
+                <div style={{ padding: '0.65rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', color: '#b91c1c', fontSize: '0.82rem', marginBottom: '1rem' }}>
+                  <strong>Discrepancy Note:</strong> {noteTransfer.discrepancyNote}
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginTop: '2rem', paddingTop: '1rem', borderTop: '1px dashed #94a3b8', fontSize: '0.8rem' }}>
+                <div>
+                  <div>______________________________</div>
+                  <div style={{ marginTop: '0.25rem', fontWeight: 600 }}>Dispatching Store Manager</div>
+                </div>
+                <div>
+                  <div>______________________________</div>
+                  <div style={{ marginTop: '0.25rem', fontWeight: 600 }}>Receiving Store Manager</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

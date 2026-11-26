@@ -42,6 +42,26 @@ const getAccessibleLocationIds = async (user) => {
   return [user.locationId];
 };
 
+/**
+ * Checks whether a user can access at least one of the provided location IDs.
+ * System Admins (accessible === null) have unrestricted access.
+ */
+const canAccessLocation = async (user, targetLocationIds) => {
+  if (!user) return false;
+  const accessible = await getAccessibleLocationIds(user);
+  if (accessible === null) return true;
+
+  const targets = (Array.isArray(targetLocationIds) ? targetLocationIds : [targetLocationIds])
+    .filter(Boolean)
+    .map(id => (id._id ? id._id.toString() : id.toString()));
+
+  if (targets.length === 0) return false;
+
+  const accessibleSet = new Set(accessible.map(id => id.toString()));
+  return targets.some(id => accessibleSet.has(id));
+};
+
 module.exports = {
-  getAccessibleLocationIds
+  getAccessibleLocationIds,
+  canAccessLocation
 };

@@ -17,6 +17,7 @@ import {
   Clock,
   QrCode
 } from 'lucide-react';
+import { formatEthiopianDate } from '../utils/ethiopianDate';
 
 export const KebeleOfficerPage = () => {
   const { user } = useAuth();
@@ -223,67 +224,87 @@ export const KebeleOfficerPage = () => {
     }
   };
 
+  const totalLivePopulation = households.reduce((sum, h) => sum + (Number(h.familySize) || 1), 0);
+  const avgFamilySize = households.length > 0 ? (totalLivePopulation / households.length).toFixed(1) : '0.0';
+
   return (
-    <div className="page-body">
-      {/* Title & Scope */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <span className="badge badge-info" style={{ fontWeight: 700 }}>
-            KEBELE_OFFICER MODULE
-          </span>
-          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            {currentKebele.name} {currentKebele.nameAm ? `(${currentKebele.nameAm})` : ''} • Code: <strong>{currentKebele.code}</strong>
-          </span>
+    <div>
+      {/* Hero Workstation Header */}
+      <div className="hero-banner" style={{ background: 'linear-gradient(135deg, #14532d 0%, #15803d 55%, #16a34a 100%)' }}>
+        <div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+            <span className="hero-pill">KEBELE RECORD OFFICER</span>
+            <span className="hero-pill">
+              {currentKebele.name} ({currentKebele.code})
+            </span>
+          </div>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.2rem' }}>
+            {currentLang === 'am' ? `${currentKebele.nameAm || currentKebele.name} የህዝብ መዝገብና የደብተር አስተዳደር` : `${currentKebele.name} Census & Booklet Administration`}
+          </h1>
+          <p style={{ color: '#dcfce7', fontSize: '0.88rem' }}>
+            {currentLang === 'am'
+              ? 'ፀረ-ማባዛት የአባወራ ምዝገባ፣ የቤተሰብ ብዛት ማሻሻያ፣ የሸማቾች ደብተር ስሊፕ ማተሚያ እና የጎጥ ሰሌዳ'
+              : 'Anti-duplicate household census, 12-digit Fayda verification, paper booklet slip printing, and Got schedules'}
+          </p>
         </div>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a' }}>
-          {currentLang === 'am' ? `${currentKebele.nameAm || currentKebele.name} የህዝብ መዝገብና የደብተር አስተዳደር` : `${currentKebele.name} Census & Booklet Administration`}
-        </h1>
-        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-          {currentLang === 'am'
-            ? 'ፀረ-ማባዛት የአባወራ ምዝገባ፣ የቤተሰብ ብዛት ማሻሻያ፣ የሸማቾች ደብተር ስሊፕ ማተሚያ እና የጎጥ ሰሌዳ'
-            : 'Anti-duplicate household census, 12-digit Fayda verification, paper booklet slip printing, and Got schedules'}
-        </p>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setActiveTab('register')} className="btn" style={{ background: '#ffffff', color: '#15803d', fontWeight: 700 }}>
+            <UserPlus size={15} /> {currentLang === 'am' ? 'አዲስ አባወራ' : 'Register Household'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('slips')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <Printer size={15} /> {currentLang === 'am' ? 'ደብተር አትም' : 'Print Booklet'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('schedule')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <Calendar size={15} /> {currentLang === 'am' ? 'የጎጥ ሰሌዳ' : 'Got Schedule'}
+          </button>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+      {/* Segmented Tabs */}
+      <div className="tab-bar">
         <button
+          type="button"
           onClick={() => setActiveTab('census')}
-          className={`btn btn-sm ${activeTab === 'census' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'census' ? 'active' : ''}`}
         >
-          <Users size={16} />
+          <Users size={15} />
           <span>1. {currentLang === 'am' ? 'የቀበሌ የህዝብ ቆጠራ' : 'Kebele Census Overview'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('register')}
-          className={`btn btn-sm ${activeTab === 'register' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'register' ? 'active' : ''}`}
         >
-          <UserPlus size={16} />
+          <UserPlus size={15} />
           <span>2. {currentLang === 'am' ? 'አዲስ አባወራ መመዝገቢያ' : 'Household Registration'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('updates')}
-          className={`btn btn-sm ${activeTab === 'updates' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'updates' ? 'active' : ''}`}
         >
-          <Edit3 size={16} />
-          <span>3. {currentLang === 'am' ? 'የቤተሰብ ብዛት ማሻሻያ' : 'Family Size & Status Updates'}</span>
+          <Edit3 size={15} />
+          <span>3. {currentLang === 'am' ? 'የቤተሰብ ብዛት ማሻሻያ' : 'Family Size & Updates'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('slips')}
-          className={`btn btn-sm ${activeTab === 'slips' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'slips' ? 'active' : ''}`}
         >
-          <Printer size={16} />
+          <Printer size={15} />
           <span>4. {currentLang === 'am' ? 'የደብተር ስሊፕ ማተሚያ' : 'Booklet Slip Printing'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('schedule')}
-          className={`btn btn-sm ${activeTab === 'schedule' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'schedule' ? 'active' : ''}`}
         >
-          <Calendar size={16} />
+          <Calendar size={15} />
           <span>5. {currentLang === 'am' ? 'የጎጥ የስርጭት ሰሌዳ' : 'Got Pickup Schedule'}</span>
         </button>
       </div>
@@ -307,33 +328,33 @@ export const KebeleOfficerPage = () => {
         <div>
           <div className="grid-cards" style={{ marginBottom: '1.5rem' }}>
             <div className="card">
-              <span className="card-label">Kebele Census Population</span>
+              <span className="card-label">Registered Population</span>
               <div className="card-value" style={{ color: '#1e3a8a' }}>
-                18,510
+                {totalLivePopulation.toLocaleString()}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Baso Kebele, Debre Berhan</span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{currentKebele.name} live members</span>
             </div>
 
             <div className="card">
               <span className="card-label">Registered Households</span>
               <div className="card-value" style={{ color: '#16a34a' }}>
-                4,204
+                {households.length.toLocaleString()}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>With Unique Ration IDs</span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Holding Unique Ration IDs</span>
             </div>
 
             <div className="card">
               <span className="card-label">Village Blocks (Got)</span>
               <div className="card-value" style={{ color: '#d97706' }}>
-                4
+                {currentKebele.gots.length}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Got 01, Got 02, Got 03, Got 04</span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{currentKebele.gots.slice(0, 2).join(', ')}...</span>
             </div>
 
             <div className="card">
               <span className="card-label">Average Family Size</span>
               <div className="card-value" style={{ color: '#2563eb' }}>
-                4.4
+                {avgFamilySize}
               </div>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Persons per household</span>
             </div>
@@ -341,7 +362,7 @@ export const KebeleOfficerPage = () => {
 
           <div className="card" style={{ padding: '1.5rem', background: '#fff' }}>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem' }}>
-              Recently Registered Baso Kebele Households
+              Registered {currentKebele.name} Households ({households.length})
             </h3>
             <div className="table-responsive">
               <table className="table">
@@ -796,7 +817,9 @@ export const KebeleOfficerPage = () => {
 
                 <div>
                   <span style={{ color: '#64748b', fontSize: '0.75rem', display: 'block' }}>Issue Date:</span>
-                  <strong>{new Date().toLocaleDateString('am-ET')}</strong>
+                  <strong>
+                    {new Date().toLocaleDateString()} • {formatEthiopianDate(new Date(), currentLang)}
+                  </strong>
                 </div>
               </div>
 

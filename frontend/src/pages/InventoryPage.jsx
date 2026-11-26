@@ -9,14 +9,18 @@ import {
   RotateCcw,
   Check,
   X,
-  Filter
+  Filter,
+  History,
+  Clock
 } from 'lucide-react';
 
 export const InventoryPage = () => {
-  const { user } = useAuth();
+  const { user, hasRole } = useAuth();
   const { t } = useTranslation();
 
+  const [activeTab, setActiveTab] = useState('batches'); // 'batches' | 'movements'
   const [inventory, setInventory] = useState([]);
+  const [movements, setMovements] = useState([]);
   const [goodsList, setGoodsList] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,6 +28,7 @@ export const InventoryPage = () => {
   // Filters
   const [selectedGood, setSelectedGood] = useState('');
   const [selectedLocation, setSelectedLocation] = useState('');
+  const [movementType, setMovementType] = useState('');
 
   // Modals
   const [showReceiveModal, setShowReceiveModal] = useState(false);
@@ -52,13 +57,20 @@ export const InventoryPage = () => {
       if (selectedGood) params.goodsId = selectedGood;
       if (selectedLocation) params.locationId = selectedLocation;
 
-      const [invRes, goodsRes, locRes] = await Promise.all([
+      const movParams = {};
+      if (selectedGood) movParams.goodsId = selectedGood;
+      if (selectedLocation) movParams.locationId = selectedLocation;
+      if (movementType) movParams.type = movementType;
+
+      const [invRes, movRes, goodsRes, locRes] = await Promise.all([
         api.get('/inventory', { params }),
+        api.get('/inventory/movements', { params: movParams }),
         api.get('/goods'),
         api.get('/locations')
       ]);
 
       if (invRes.data.success) setInventory(invRes.data.data);
+      if (movRes.data.success) setMovements(movRes.data.data);
       if (goodsRes.data.success) setGoodsList(goodsRes.data.data);
       if (locRes.data.success) setLocations(locRes.data.data);
     } catch (err) {
@@ -70,7 +82,7 @@ export const InventoryPage = () => {
 
   useEffect(() => {
     fetchData();
-  }, [selectedGood, selectedLocation]);
+  }, [selectedGood, selectedLocation, movementType]);
 
   const handleReceiveStock = async (e) => {
     e.preventDefault();
@@ -143,17 +155,17 @@ export const InventoryPage = () => {
     return Math.ceil(diff / (1000 * 60 * 60 * 24));
   };
 
-  const canManageStock = user?.role === 'admin' || user?.role === 'store_manager';
+  const canManageStock = hasRole('SYSTEM_ADMIN', 'STOREKEEPER');
 
   return (
     <div>
       <div className="page-header-banner">
         <div>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-            {t('nav.inventory', 'Inventory & Stock Management')}
+            {t('inventory.title', 'Inventory & Stock Management')}
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            FEFO batch tracking, expiry monitoring, and stock balances
+            {t('inventory.subtitle', 'FEFO batch tracking, expiry monitoring, and stock balances')}
           </p>
         </div>
 
@@ -182,8 +194,63 @@ export const InventoryPage = () => {
         </div>
       )}
 
+      {/* Inventory Health Summary Cards */}
+      <div className="grid-cards" style={{ marginBottom: '1.25rem' }}>
+        <div className="card">
+          <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>{t('inventory.activeBatches', 'Active Batches')}</span>
+            <Package size={16} color="var(--primary-light)" />
+          </div>
+          <div className="card-value">{inventory.filter(b => b.status === 'available' && b.quantity > 0).length}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>FEFO-ordered stock lots</div>
+        </div>
+
+        <div className="card">
+          <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>{t('inventory.expiringSoon', 'Expiring Soon (<= 30d)')}</span>
+            <Clock size={16} color="var(--warning)" />
+          </div>
+          <div className="card-value" style={{ color: 'var(--warning)' }}>
+            {inventory.filter(b => {
+              const d = getDaysUntilExpiry(b.expiryDate);
+              return b.status === 'available' && b.quantity > 0 && d > 0 && d <= 30;
+            }).length}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Prioritized by FEFO dispatch</div>
+        </div>
+
+        <div className="card">
+          <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>{t('inventory.expiredBatches', 'Expired Batches')}</span>
+            <AlertTriangle size={16} color="var(--danger)" />
+          </div>
+          <div className="card-value" style={{ color: 'var(--danger)' }}>
+            {inventory.filter(b => b.status === 'available' && b.quantity > 0 && getDaysUntilExpiry(b.expiryDate) <= 0).length}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>Blocked from distribution</div>
+        </div>
+      </div>
+
+      {/* Segmented Tabs */}
+      <div className="tab-bar">
+        <button
+          type="button"
+          onClick={() => setActiveTab('batches')}
+          className={`tab-pill ${activeTab === 'batches' ? 'active' : ''}`}
+        >
+          <Package size={15} /> {t('inventory.batchTab', 'Batch Inventory (FEFO)')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('movements')}
+          className={`tab-pill ${activeTab === 'movements' ? 'active' : ''}`}
+        >
+          <History size={15} /> {t('inventory.movementsTab', 'Stock Movements Ledger')} ({movements.length})
+        </button>
+      </div>
+
       {/* Filter Toolbar */}
-      <div style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: '8px', padding: '1rem', marginBottom: '1.25rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div className="card" style={{ padding: '1rem', marginBottom: '1.25rem', display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)', fontSize: '0.85rem', fontWeight: 600 }}>
           <Filter size={16} /> Filters:
         </div>
@@ -214,17 +281,35 @@ export const InventoryPage = () => {
           ))}
         </select>
 
-        {(selectedGood || selectedLocation) && (
+        {activeTab === 'movements' && (
+          <select
+            className="form-control"
+            style={{ width: 'auto', minWidth: '180px' }}
+            value={movementType}
+            onChange={(e) => setMovementType(e.target.value)}
+          >
+            <option value="">All Movement Types</option>
+            <option value="receipt">Supplier Receipt</option>
+            <option value="transfer_out">Transfer Out</option>
+            <option value="transfer_in">Transfer In</option>
+            <option value="distribution">Distribution</option>
+            <option value="adjustment">Adjustment</option>
+            <option value="write_off">Write-Off</option>
+          </select>
+        )}
+
+        {(selectedGood || selectedLocation || movementType) && (
           <button
-            onClick={() => { setSelectedGood(''); setSelectedLocation(''); }}
+            onClick={() => { setSelectedGood(''); setSelectedLocation(''); setMovementType(''); }}
             className="btn btn-secondary btn-sm"
           >
-            Reset Filters
+            <RotateCcw size={14} /> Reset Filters
           </button>
         )}
       </div>
 
-      {/* Inventory Table */}
+      {/* Tab 1: Inventory Table */}
+      {activeTab === 'batches' && (
       <div className="table-container">
         <table>
           <thead>
@@ -325,6 +410,57 @@ export const InventoryPage = () => {
           </tbody>
         </table>
       </div>
+      )}
+
+      {/* Tab 2: Stock Movements Ledger */}
+      {activeTab === 'movements' && (
+        <div className="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Office Store</th>
+                <th>Commodity</th>
+                <th>Batch</th>
+                <th>Movement</th>
+                <th>Qty Change</th>
+                <th>Balance After</th>
+                <th>Reason & Actor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>Loading stock movements...</td></tr>
+              ) : movements.length === 0 ? (
+                <tr><td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>No stock movements recorded matching these filters.</td></tr>
+              ) : (
+                movements.map(m => (
+                  <tr key={m._id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{new Date(m.createdAt).toLocaleString()}</td>
+                    <td>
+                      <strong>{m.locationId?.name}</strong>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{m.locationId?.code}</div>
+                    </td>
+                    <td><strong>{m.goodsId?.name}</strong></td>
+                    <td><code>{m.batchNumber}</code></td>
+                    <td><span className="badge badge-info">{m.type?.replace(/_/g, ' ').toUpperCase()}</span></td>
+                    <td style={{ fontWeight: 700, color: m.quantityChange >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+                      {m.quantityChange >= 0 ? `+${m.quantityChange}` : m.quantityChange} {m.goodsId?.unit}
+                    </td>
+                    <td><strong>{m.balanceAfter}</strong> {m.goodsId?.unit}</td>
+                    <td>
+                      <div style={{ fontSize: '0.82rem' }}>{m.reason || '—'}</div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        By: {m.createdBy?.fullName || m.createdBy?.username || 'System'}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Modal: Receive Supplier Stock */}
       {showReceiveModal && (

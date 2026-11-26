@@ -1,7 +1,7 @@
 const Alert = require('../models/Alert');
 const { runAlertScans } = require('../jobs/alertJob');
 const { successResponse, errorResponse } = require('../utils/response');
-const { getAccessibleLocationIds } = require('../utils/locationScope');
+const { getAccessibleLocationIds, canAccessLocation } = require('../utils/locationScope');
 
 const getAlerts = async (req, res) => {
   try {
@@ -36,17 +36,22 @@ const getAlerts = async (req, res) => {
 
 const dismissAlert = async (req, res) => {
   try {
-    const alert = await Alert.findByIdAndUpdate(
-      req.params.id,
-      { isDismissed: true },
-      { new: true }
-    );
-
-    if (!alert) {
+    const existing = await Alert.findById(req.params.id);
+    if (!existing) {
       return errorResponse(res, 'Alert not found', 404);
     }
 
-    return successResponse(res, alert, 'Alert dismissed');
+    if (existing.locationId) {
+      const allowed = await canAccessLocation(req.user, existing.locationId);
+      if (!allowed) {
+        return errorResponse(res, 'Access denied for this office alert', 403);
+      }
+    }
+
+    existing.isDismissed = true;
+    await existing.save();
+
+    return successResponse(res, existing, 'Alert dismissed');
   } catch (err) {
     return errorResponse(res, 'Failed to dismiss alert', 500);
   }

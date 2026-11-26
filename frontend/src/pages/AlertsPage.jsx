@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 export const AlertsPage = () => {
-  const { user } = useAuth();
+  const { hasRole } = useAuth();
   const { t } = useTranslation();
 
   const [alerts, setAlerts] = useState([]);
@@ -86,21 +86,21 @@ export const AlertsPage = () => {
       <div className="page-header-banner">
         <div>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-            {t('nav.alerts', 'Rule-Based System Alerts & Risk Warnings')}
+            {t('alerts.title', 'Rule-Based System Alerts & Risk Warnings')}
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Automated monitoring for expiry, stock depletion, transfer overdue, and quota breaches
+            {t('alerts.subtitle', 'Automated monitoring for expiry, stock depletion, transfer overdue, and quota breaches')}
           </p>
         </div>
 
-        {(user?.role === 'admin' || user?.role === 'zone_officer') && (
+        {hasRole('SYSTEM_ADMIN', 'ZONE_EXPERT') && (
           <button
             onClick={handleTriggerScan}
             disabled={scanning}
             className="btn btn-primary"
           >
             <RefreshCw size={16} className={scanning ? 'animate-spin' : ''} />
-            {scanning ? 'Running System Scan...' : 'Trigger Rule Scan Now'}
+            {scanning ? t('alerts.scanning', 'Running System Scan...') : t('alerts.triggerScan', 'Trigger Rule Scan Now')}
           </button>
         )}
       </div>

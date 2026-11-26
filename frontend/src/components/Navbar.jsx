@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
-import { Globe, LogOut, Key, MapPin, X, CheckCircle, AlertTriangle, Menu, ShieldAlert } from 'lucide-react';
+import { Globe, LogOut, Key, MapPin, X, CheckCircle, AlertTriangle, Menu, ShieldAlert, Bell, CheckCheck, Calendar } from 'lucide-react';
 import api from '../api/client';
 import { PasswordRequirements } from './PasswordRequirements';
 import { validatePassword } from '../utils/passwordValidator';
+import { formatEthiopianDate } from '../utils/ethiopianDate';
 
 export const Navbar = ({ onToggleSidebar = () => {} }) => {
   const { user, logout, currentLanguage, changeLanguage } = useAuth();
@@ -17,6 +18,12 @@ export const Navbar = ({ onToggleSidebar = () => {} }) => {
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
   const [submitting, setSubmitting] = useState(false);
 
+  // In-App Notifications State
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [showNotifMenu, setShowNotifMenu] = useState(false);
+  const notifRef = useRef(null);
+
   // Mandatory forced password reset on first login with temporary password
   useEffect(() => {
     if (user?.mustChangePassword) {
@@ -24,20 +31,73 @@ export const Navbar = ({ onToggleSidebar = () => {} }) => {
     }
   }, [user]);
 
+  const fetchNotifications = async () => {
+    if (!user) return;
+    try {
+      const res = await api.get('/notifications?limit=15');
+      if (res.data.success) {
+        setNotifications(res.data.data.notifications || []);
+        setUnreadCount(res.data.data.unreadCount || 0);
+      }
+    } catch {
+      // Fail quietly so header never breaks
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+    const timer = setInterval(fetchNotifications, 60000);
+    return () => clearInterval(timer);
+  }, [user?.id, user?._id]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await api.patch(`/notifications/${id}/read`);
+      setNotifications(prev => prev.map(n => (n._id === id ? { ...n, isRead: true } : n)));
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.patch('/notifications/read-all');
+      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+    } catch {
+      // ignore
+    }
+  };
+
   const toggleLanguage = () => {
     changeLanguage(currentLanguage === 'en' ? 'am' : 'en');
   };
 
-  const getRoleLabel = (role) => {
-    switch (role) {
-      case 'admin': return 'Admin';
-      case 'zone_officer': return 'Zone Officer';
-      case 'woreda_officer': return 'Woreda Officer';
-      case 'kebele_officer': return 'Kebele Officer';
-      case 'store_manager': return 'Store Manager';
-      default: return role;
-    }
+  const ROLE_LABELS = {
+    SYSTEM_ADMIN: 'System Administrator',
+    admin: 'Admin',
+    ZONE_EXPERT: 'Zone Trade Expert',
+    zone_officer: 'Zone Officer',
+    WOREDA_OFFICER: 'Woreda Trade Officer',
+    woreda_officer: 'Woreda Officer',
+    KEBELE_OFFICER: 'Kebele Record Officer',
+    kebele_officer: 'Kebele Officer',
+    STOREKEEPER: 'Cooperative Storekeeper',
+    store_manager: 'Store Manager'
   };
+
+  const getRoleLabel = (role) => ROLE_LABELS[role] || role;
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -113,6 +173,91 @@ export const Navbar = ({ onToggleSidebar = () => {} }) => {
         </div>
 
         <div className="header-controls">
+          <span
+            className="badge badge-info"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.35rem 0.65rem', fontSize: '0.74rem' }}
+            title="Ethiopian Calendar Date"
+          >
+            <Calendar size={13} />
+            {formatEthiopianDate(new Date(), currentLanguage)}
+          </span>
+
+          {user && (
+            <div className="notification-wrapper" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !showNotifMenu;
+                  setShowNotifMenu(next);
+                  if (next) fetchNotifications();
+                }}
+                className="btn btn-secondary btn-sm"
+                title="In-App Notifications"
+                aria-label="Notifications"
+                style={{ position: 'relative' }}
+              >
+                <Bell size={15} />
+                {unreadCount > 0 && (
+                  <span className="notification-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                )}
+              </button>
+
+              {showNotifMenu && (
+                <div className="notification-dropdown">
+                  <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.85rem', color: '#0f172a' }}>
+                      Notifications ({unreadCount} unread)
+                    </span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '0.2rem 0.5rem', fontSize: '0.72rem', minHeight: '26px' }}
+                      >
+                        <CheckCheck size={13} /> Mark all read
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ maxHeight: '320px', overflowY: 'auto' }}>
+                    {notifications.length === 0 ? (
+                      <div style={{ padding: '1.5rem 1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                        No workflow notifications yet.
+                      </div>
+                    ) : (
+                      notifications.map(n => (
+                        <div
+                          key={n._id}
+                          onClick={() => !n.isRead && handleMarkRead(n._id)}
+                          style={{
+                            padding: '0.75rem 1rem',
+                            borderBottom: '1px solid var(--border)',
+                            background: n.isRead ? '#ffffff' : '#eff6ff',
+                            cursor: n.isRead ? 'default' : 'pointer',
+                            transition: 'background 0.15s ease'
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.2rem' }}>
+                            <span className={`badge ${n.isRead ? 'badge-default' : 'badge-info'}`} style={{ fontSize: '0.68rem' }}>
+                              {n.type?.replace(/_/g, ' ').toUpperCase()}
+                            </span>
+                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                              {new Date(n.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.8rem', color: '#1e293b', lineHeight: 1.35 }}>
+                            {n.message}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <button
             onClick={toggleLanguage}
             className="btn btn-secondary btn-sm lang-toggle-btn"

@@ -10,19 +10,25 @@ import {
   FileText,
   UserCheck,
   Search,
-  X
+  ShieldCheck
 } from 'lucide-react';
+import { formatEthiopianDate } from '../utils/ethiopianDate';
 
 export const DistributionPage = () => {
-  const { user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n.language || 'en';
 
-  const [activeTab, setActiveTab] = useState('new'); // 'new' or 'history'
+  const [activeTab, setActiveTab] = useState('new'); // 'new' | 'history' | 'verify'
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [distributions, setDistributions] = useState([]);
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState('');
   const [quotaInfo, setQuotaInfo] = useState(null);
   const [distQuantities, setDistQuantities] = useState({});
+
+  // Receipt verification state
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyResult, setVerifyResult] = useState(null);
+  const [verifying, setVerifying] = useState(false);
 
   // Receipt view
   const [currentReceipt, setCurrentReceipt] = useState(null);
@@ -145,30 +151,57 @@ export const DistributionPage = () => {
     }
   };
 
+  const handleVerifyReceipt = async (e) => {
+    e.preventDefault();
+    if (!verifyCode.trim()) return;
+    setVerifying(true);
+    setErrorMsg('');
+    setVerifyResult(null);
+    try {
+      const res = await api.get(`/distributions/verify/${encodeURIComponent(verifyCode.trim())}`);
+      if (res.data.success) {
+        setVerifyResult(res.data.data);
+      }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to verify receipt');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   return (
     <div>
       <div className="page-header-banner">
         <div>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-            {t('nav.distribution', 'Subsidy Distribution & Receipt Issuance')}
+            {t('distribution.title', 'Subsidy Distribution & Receipt Issuance')}
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Atomic quota deduction, FEFO store issuing, and receipt generation
+            {t('distribution.subtitle', 'Atomic quota deduction, FEFO store issuing, and receipt generation')}
           </p>
         </div>
 
-        <div className="banner-actions">
+        <div className="tab-bar" style={{ marginBottom: 0 }}>
           <button
+            type="button"
             onClick={() => { setActiveTab('new'); setCurrentReceipt(null); }}
-            className={`btn ${activeTab === 'new' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`tab-pill ${activeTab === 'new' ? 'active' : ''}`}
           >
-            <Send size={16} /> New Distribution
+            <Send size={15} /> {t('distribution.newDist', 'New Distribution')}
           </button>
           <button
-            onClick={() => setActiveTab('history')}
-            className={`btn ${activeTab === 'history' ? 'btn-primary' : 'btn-secondary'}`}
+            type="button"
+            onClick={() => { setActiveTab('history'); setCurrentReceipt(null); }}
+            className={`tab-pill ${activeTab === 'history' ? 'active' : ''}`}
           >
-            <FileText size={16} /> Distribution History
+            <FileText size={15} /> {t('distribution.historyTab', 'Distribution History')}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('verify'); setCurrentReceipt(null); }}
+            className={`tab-pill ${activeTab === 'verify' ? 'active' : ''}`}
+          >
+            <ShieldCheck size={15} /> Verify Receipt
           </button>
         </div>
       </div>
@@ -335,7 +368,9 @@ export const DistributionPage = () => {
             </div>
             <div className="receipt-row">
               <span>DATE & TIME:</span>
-              <span>{new Date(currentReceipt.distributionDate).toLocaleString()}</span>
+              <span>
+                {new Date(currentReceipt.distributionDate).toLocaleString()} ({formatEthiopianDate(currentReceipt.distributionDate, currentLang)})
+              </span>
             </div>
             <div className="receipt-row">
               <span>DISTRIBUTION OFFICE:</span>
@@ -439,6 +474,72 @@ export const DistributionPage = () => {
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Tab 3: Anti-Fraud Receipt Verification */}
+      {activeTab === 'verify' && !currentReceipt && (
+        <div className="card" style={{ maxWidth: '720px' }}>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#1e3a8a' }}>
+            <ShieldCheck size={19} /> Official Receipt Authenticity Verification
+          </h3>
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
+            Verify whether a printed subsidy distribution receipt or cooperative POS receipt is genuine and recorded in the immutable ledger.
+          </p>
+
+          <form onSubmit={handleVerifyReceipt} style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
+            <input
+              type="text"
+              className="form-control"
+              style={{ flex: 1, minWidth: '240px' }}
+              placeholder="Enter Receipt No (e.g. RC-NSZW01K04-2026-11-0001)"
+              value={verifyCode}
+              onChange={(e) => setVerifyCode(e.target.value)}
+              required
+            />
+            <button type="submit" className="btn btn-primary" disabled={verifying}>
+              <Search size={15} /> {verifying ? 'Checking...' : 'Verify Receipt'}
+            </button>
+          </form>
+
+          {verifyResult && (
+            verifyResult.valid ? (
+              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '10px', padding: '1.25rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#15803d', fontWeight: 800, fontSize: '1rem', marginBottom: '0.75rem' }}>
+                  <CheckCircle size={20} /> AUTHENTIC RECEIPT VERIFIED ({verifyResult.receiptNumber})
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem', fontSize: '0.85rem', marginBottom: '0.85rem' }}>
+                  <div><strong>Office:</strong> {verifyResult.office?.name} ({verifyResult.office?.code})</div>
+                  <div><strong>Household Head:</strong> {verifyResult.beneficiary?.headName}</div>
+                  <div><strong>Ration / Fayda ID:</strong> <code>{verifyResult.beneficiary?.rationCardId || verifyResult.beneficiary?.idNumber}</code></div>
+                  <div><strong>Issued By:</strong> {verifyResult.issuer?.name || verifyResult.issuer?.username}</div>
+                  <div><strong>Issued Date:</strong> {new Date(verifyResult.issuedAt).toLocaleString()}</div>
+                  <div><strong>Ethiopian Date:</strong> {formatEthiopianDate(verifyResult.issuedAt, currentLang)}</div>
+                </div>
+                <div style={{ borderTop: '1px solid #bbf7d0', paddingTop: '0.75rem' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.82rem', marginBottom: '0.35rem' }}>Commodities Recorded:</div>
+                  {(verifyResult.items || []).map((item, idx) => (
+                    <div key={idx} style={{ fontSize: '0.84rem' }}>
+                      • {item.goodsName}: <strong>{item.quantity} {item.unit}</strong>
+                      {item.batchNumber ? ` (Batch: ${item.batchNumber})` : ''}
+                    </div>
+                  ))}
+                  {verifyResult.totalCash !== undefined && (
+                    <div style={{ marginTop: '0.5rem', fontWeight: 700, color: '#15803d' }}>
+                      Total Cash Paid: {verifyResult.totalCash} ETB
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '1rem', color: '#b91c1c', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <AlertTriangle size={20} />
+                <div>
+                  <strong>INVALID OR UNRECOGNIZED RECEIPT:</strong> {verifyResult.message}
+                </div>
+              </div>
+            )
+          )}
         </div>
       )}
     </div>

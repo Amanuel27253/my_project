@@ -377,82 +377,98 @@ export const WoredaOfficerPage = () => {
   };
 
   return (
-    <div className="page-body">
-      {/* Scope Header */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <span className="badge badge-info" style={{ fontWeight: 700 }}>
-            WOREDA_OFFICER MODULE
-          </span>
-          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            {woredaData?.woreda?.name
-              ? `${woredaData.woreda.name} Trade Office${woredaData.woreda.nameAm ? ` (${woredaData.woreda.nameAm})` : ''}`
-              : 'Woreda Administration Trade Office'}
-          </span>
+    <div>
+      {/* Hero Workstation Header */}
+      <div className="hero-banner" style={{ background: 'linear-gradient(135deg, #78350f 0%, #b45309 55%, #d97706 100%)' }}>
+        <div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+            <span className="hero-pill">WOREDA TRADE OFFICER</span>
+            <span className="hero-pill">
+              {woredaData?.woreda?.name || 'Woreda Administration'}
+            </span>
+          </div>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.2rem' }}>
+            {currentLang === 'am'
+              ? (woredaData?.woreda?.nameAm ? `የ${woredaData.woreda.nameAm} ንግድና ገበያ ልማት ጽ/ቤት` : 'የወረዳው ንግድና ገበያ ልማት ጽ/ቤት')
+              : (woredaData?.woreda?.name ? `${woredaData.woreda.name} Trade & Market Administration` : 'Woreda Trade & Market Administration')}
+          </h1>
+          <p style={{ color: '#fef3c7', fontSize: '0.88rem' }}>
+            {currentLang === 'am'
+              ? 'የቀበሌዎችና የሸማቾች ማህበራት ክትትል፣ የቀበሌ ድልድል እና ይፋዊ የድልድል ደብዳቤ ማመንጫ'
+              : 'Kebele cooperative store oversight, census-based quota allocation, and official allocation letters'}
+          </p>
         </div>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a' }}>
-          {currentLang === 'am'
-            ? (woredaData?.woreda?.nameAm ? `የ${woredaData.woreda.nameAm} ንግድና ገበያ ልማት ጽ/ቤት` : 'የወረዳው ንግድና ገበያ ልማት ጽ/ቤት')
-            : (woredaData?.woreda?.name ? `${woredaData.woreda.name} Trade & Market Administration` : 'Woreda Trade & Market Administration')}
-        </h1>
-        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-          {currentLang === 'am'
-            ? 'የቀበሌዎችና የሸማቾች ማህበራት ክትትል፣ የቀበሌ ድልድል እና ይፋዊ የድልድል ደብዳቤ ማመንጫ'
-            : 'Kebele cooperative store oversight, census-based quota allocation, and official allocation letters'}
-        </p>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setActiveTab('kebeles')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <Users size={15} /> {currentLang === 'am' ? 'ቀበሌዎች' : 'Kebeles'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('allocation')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <Layers size={15} /> {currentLang === 'am' ? 'ድልድል' : 'Allocate Stock'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('letter')} className="btn" style={{ background: '#ffffff', color: '#92400e', fontWeight: 700 }}>
+            <FileText size={15} /> {currentLang === 'am' ? 'የድልድል ደብዳቤ' : 'Allocation Letter'}
+          </button>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+      {/* Segmented Tabs */}
+      <div className="tab-bar">
         <button
+          type="button"
           onClick={() => setActiveTab('dashboard')}
-          className={`btn btn-sm ${activeTab === 'dashboard' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'dashboard' ? 'active' : ''}`}
         >
-          <Building2 size={16} />
+          <Building2 size={15} />
           <span>1. {currentLang === 'am' ? 'የከተማው ዳሽቦርድ' : 'Woreda Dashboard'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('kebeles')}
-          className={`btn btn-sm ${activeTab === 'kebeles' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'kebeles' ? 'active' : ''}`}
         >
-          <Users size={16} />
+          <Users size={15} />
           <span>2. {currentLang === 'am' ? 'ቀበሌዎችና ህብረት ስራ ማህበራት' : 'Kebeles & Cooperatives'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('allocation')}
-          className={`btn btn-sm ${activeTab === 'allocation' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'allocation' ? 'active' : ''}`}
         >
-          <Layers size={16} />
+          <Layers size={15} />
           <span>3. {currentLang === 'am' ? 'የቀበሌ ስቶክ ድልድል' : 'Kebele Stock Allocation'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('letter')}
-          className={`btn btn-sm ${activeTab === 'letter' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'letter' ? 'active' : ''}`}
         >
-          <FileText size={16} />
+          <FileText size={15} />
           <span>4. {currentLang === 'am' ? 'ይፋዊ የድልድል ደብዳቤ' : 'Allocation Letter (ደብዳቤ)'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('transfers')}
-          className={`btn btn-sm ${activeTab === 'transfers' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'transfers' ? 'active' : ''}`}
         >
-          <ArrowRightLeft size={16} />
+          <ArrowRightLeft size={15} />
           <span>5. {currentLang === 'am' ? 'የነዋሪዎች ዝውውር' : 'Resident Transfers'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             setActiveTab('staff');
             loadStaffUsers();
           }}
-          className={`btn btn-sm ${activeTab === 'staff' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'staff' ? 'active' : ''}`}
         >
-          <UserPlus size={16} />
-          <span>6. {currentLang === 'am' ? 'የሰራተኞች ምዝገባ (Staff)' : 'Delegated Staff Provisioning'}</span>
+          <UserPlus size={15} />
+          <span>6. {currentLang === 'am' ? 'የሰራተኞች ምዝገባ (Staff)' : 'Staff Provisioning'}</span>
         </button>
       </div>
 
@@ -483,7 +499,7 @@ export const WoredaOfficerPage = () => {
             <div className="card">
               <span className="card-label">Total City Population</span>
               <div className="card-value" style={{ color: '#16a34a' }}>
-                {woredaData?.woreda?.population?.toLocaleString() || '175,000'}
+                {(woredaData?.woreda?.population || 0).toLocaleString()}
               </div>
               <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Live Census Population</span>
             </div>
@@ -491,17 +507,17 @@ export const WoredaOfficerPage = () => {
             <div className="card">
               <span className="card-label">Total Households</span>
               <div className="card-value" style={{ color: '#d97706' }}>
-                {woredaData?.woreda?.householdCount?.toLocaleString() || '42,000'}
+                {(woredaData?.woreda?.householdCount || 0).toLocaleString()}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Across all city Kebeles</span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Across Woreda Kebeles</span>
             </div>
 
             <div className="card">
-              <span className="card-label">Case Study Kebele</span>
+              <span className="card-label">Active Kebeles</span>
               <div className="card-value" style={{ color: '#2563eb' }}>
-                Baso Kebele
+                {woredaData?.kebeleStats?.length || 0}
               </div>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Code: NSZ-W01-K04</span>
+              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Registered Kebele administrations</span>
             </div>
           </div>
 

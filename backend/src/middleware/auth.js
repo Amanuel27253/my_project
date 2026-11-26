@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { errorResponse } = require('../utils/response');
 const { getAccessibleLocationIds } = require('../utils/locationScope');
+const { getJwtSecret } = require('../utils/jwtSecret');
 
 const authenticate = async (req, res, next) => {
   try {
@@ -11,7 +12,7 @@ const authenticate = async (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret');
+    const decoded = jwt.verify(token, getJwtSecret());
 
     const user = await User.findById(decoded.id).populate('locationId');
     if (!user) {

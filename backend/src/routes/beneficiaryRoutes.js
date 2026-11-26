@@ -17,6 +17,12 @@ router.get('/:id', beneficiaryController.getBeneficiaryById);
 
 // Register beneficiaries
 router.post(
+  '/bulk-import',
+  requireRoles('admin', 'SYSTEM_ADMIN', 'kebele_officer', 'KEBELE_OFFICER'),
+  beneficiaryController.bulkImportBeneficiaries
+);
+
+router.post(
   '/',
   requireRoles('admin', 'SYSTEM_ADMIN', 'kebele_officer', 'KEBELE_OFFICER'),
   beneficiaryController.registerBeneficiary

@@ -3,6 +3,7 @@ const User = require('../models/User');
 const { successResponse, errorResponse } = require('../utils/response');
 const { logAudit } = require('../middleware/audit');
 const { validatePassword } = require('../utils/passwordValidator');
+const { getJwtSecret } = require('../utils/jwtSecret');
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_TIME_MS = 15 * 60 * 1000; // 15 minutes
@@ -53,7 +54,7 @@ const login = async (req, res) => {
 
     const token = jwt.sign(
       { id: user._id, role: user.role, username: user.username },
-      process.env.JWT_SECRET || 'fallback_secret',
+      getJwtSecret(),
       { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
     );
 
@@ -136,8 +137,26 @@ const changePassword = async (req, res) => {
   }
 };
 
+const logout = async (req, res) => {
+  try {
+    if (req.user) {
+      await logAudit(
+        req,
+        'AUTH_LOGOUT',
+        'User',
+        req.user._id,
+        { username: req.user.username, role: req.user.role }
+      );
+    }
+    return successResponse(res, null, 'Logged out successfully');
+  } catch (err) {
+    return errorResponse(res, 'Failed to record logout', 500);
+  }
+};
+
 module.exports = {
   login,
   getMe,
-  changePassword
+  changePassword,
+  logout
 };

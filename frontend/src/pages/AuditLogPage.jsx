@@ -39,10 +39,10 @@ export const AuditLogPage = () => {
       <div className="page-header-banner">
         <div>
           <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>
-            {t('nav.auditLog', 'Immutable System Audit Trail (FR-AUD-01)')}
+            {t('audit.title', 'Immutable System Audit Trail (FR-AUD-01)')}
           </h2>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Tamper-proof log of critical user actions, distributions, stock shifts, and authentication
+            {t('audit.subtitle', 'Tamper-proof log of critical user actions, distributions, stock shifts, and authentication')}
           </p>
         </div>
       </div>

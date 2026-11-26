@@ -222,66 +222,81 @@ export const ZoneExpertPage = () => {
   );
 
   return (
-    <div className="page-body">
-      {/* Title & Scope Header */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-          <span className="badge badge-info" style={{ fontWeight: 700 }}>
-            ZONE_EXPERT MODULE
-          </span>
-          <span style={{ fontSize: '0.85rem', color: '#64748b' }}>
-            North Shewa Zone Trade & Market Development Department
-          </span>
+    <div>
+      {/* Hero Workstation Header */}
+      <div className="hero-banner">
+        <div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+            <span className="hero-pill">ZONE TRADE EXPERT</span>
+            <span className="hero-pill">North Shewa Zone</span>
+          </div>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.2rem' }}>
+            {currentLang === 'am' ? 'የሰሜን ሸዋ ዞን ንግድና ገበያ ልማት መምሪያ' : 'North Shewa Zone Trade & Governance Portal'}
+          </h1>
+          <p style={{ color: '#dbeafe', fontSize: '0.88rem' }}>
+            {currentLang === 'am'
+              ? 'የወረዳዎች ቁጥጥር፣ የድጎማ ጣሪያ ዋጋዎች እና የክልል ድልድል ማስተባበሪያ'
+              : 'Zone-wide Woreda oversight, subsidized price ceiling regulation, and proportional quota allocation'}
+          </p>
         </div>
-        <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a' }}>
-          {currentLang === 'am' ? 'የሰሜን ሸዋ ዞን ንግድና ገበያ ልማት መምሪያ' : 'North Shewa Zone Trade & Governance Portal'}
-        </h1>
-        <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-          {currentLang === 'am'
-            ? 'የወረዳዎች ቁጥጥር፣ የድጎማ ጣሪያ ዋጋዎች እና የክልል ድልድል ማስተባበሪያ'
-            : 'Zone-wide Woreda oversight, subsidized price ceiling regulation, and proportional quota allocation'}
-        </p>
+
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setActiveTab('woredas')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <MapPin size={15} /> {currentLang === 'am' ? 'ወረዳዎች' : 'Manage Woredas'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('commodities')} className="btn" style={{ background: 'rgba(255,255,255,0.16)', color: '#fff', borderColor: 'rgba(255,255,255,0.28)' }}>
+            <DollarSign size={15} /> {currentLang === 'am' ? 'የጣሪያ ዋጋ' : 'Price Ceilings'}
+          </button>
+          <button type="button" onClick={() => setActiveTab('allocations')} className="btn" style={{ background: '#ffffff', color: '#1e3a8a', fontWeight: 700 }}>
+            <Layers size={15} /> {currentLang === 'am' ? 'ድልድል ላክ' : 'Allocate Stock'}
+          </button>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+      {/* Segmented Tabs */}
+      <div className="tab-bar">
         <button
+          type="button"
           onClick={() => setActiveTab('overview')}
-          className={`btn btn-sm ${activeTab === 'overview' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'overview' ? 'active' : ''}`}
         >
-          <TrendingUp size={16} />
+          <TrendingUp size={15} />
           <span>1. {currentLang === 'am' ? 'የዞን አጠቃላይ እይታ' : 'Zone Overview'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('woredas')}
-          className={`btn btn-sm ${activeTab === 'woredas' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'woredas' ? 'active' : ''}`}
         >
-          <MapPin size={16} />
+          <MapPin size={15} />
           <span>2. {currentLang === 'am' ? 'የወረዳዎች አስተዳደር' : 'Woreda Management'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('commodities')}
-          className={`btn btn-sm ${activeTab === 'commodities' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'commodities' ? 'active' : ''}`}
         >
-          <DollarSign size={16} />
+          <DollarSign size={15} />
           <span>3. {currentLang === 'am' ? 'ሸቀጦችና የጣሪያ ዋጋ' : 'Commodities & Price Ceilings'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('allocations')}
-          className={`btn btn-sm ${activeTab === 'allocations' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'allocations' ? 'active' : ''}`}
         >
-          <Layers size={16} />
+          <Layers size={15} />
           <span>4. {currentLang === 'am' ? 'የወረዳዎች ድልድል' : 'Woreda Quota Allocation'}</span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('fraud')}
-          className={`btn btn-sm ${activeTab === 'fraud' ? 'btn-primary' : 'btn-secondary'}`}
+          className={`tab-pill ${activeTab === 'fraud' ? 'active' : ''}`}
         >
-          <AlertTriangle size={16} />
+          <AlertTriangle size={15} />
           <span>5. {currentLang === 'am' ? 'ማጭበርበርና ኦዲት ሎግ' : 'Fraud & Audit Logs'}</span>
         </button>
       </div>
